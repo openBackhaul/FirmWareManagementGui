@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Authentication and correlation header utility for openBackhaul SDN microservices
  */
 import { v4 as uuidv4 } from 'uuid';

@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 
 export default function ServerValidationModal({
   show,
@@ -7,6 +7,7 @@ export default function ServerValidationModal({
   validationSteps,
   validationComplete,
   validationFailed,
+  errorMessage,
   onSuccess,
   onRetry,
 }) {
@@ -46,7 +47,7 @@ export default function ServerValidationModal({
           >
             <h5 className="modal-title fs-6 fw-bold">
               <i className="bi bi-shield-check me-2"></i>
-              Server Connectivity & Protocol Diagnostic
+              CandidateDS & Security Validation
             </h5>
             {!isValidating && (
               <button
@@ -59,47 +60,47 @@ export default function ServerValidationModal({
 
           <div className="modal-body p-4">
             <div className="list-group list-group-flush mb-3">
-              {/* Step 1: Reachability */}
-              <div className="list-group-item d-flex align-items-center py-3 px-2 border-bottom">
+              {/* Step 1: Duplicate check */}
+              <div className="list-group-item d-flex align-items-center py-2 px-2 border-bottom">
                 <div className="me-3" style={{ width: '28px', textAlign: 'center' }}>
-                  {renderStepIcon(validationSteps.reachability.status)}
+                  {renderStepIcon(validationSteps.uniqueness.status)}
                 </div>
                 <div className="flex-grow-1">
-                  <div className="fw-semibold small">1. Network & Port 22 Reachability</div>
-                  <div className="text-muted small">{validationSteps.reachability.message}</div>
+                  <div className="fw-semibold small">1. Label Invariance & Duplicate Check</div>
+                  <div className="text-muted small">{validationSteps.uniqueness.message}</div>
                 </div>
               </div>
 
-              {/* Step 2: Protocol Handshake */}
-              <div className="list-group-item d-flex align-items-center py-3 px-2 border-bottom">
+              {/* Step 2: Attribute conformity */}
+              <div className="list-group-item d-flex align-items-center py-2 px-2 border-bottom">
                 <div className="me-3" style={{ width: '28px', textAlign: 'center' }}>
-                  {renderStepIcon(validationSteps.protocol.status)}
+                  {renderStepIcon(validationSteps.attributes.status)}
                 </div>
                 <div className="flex-grow-1">
-                  <div className="fw-semibold small">2. SFTP Protocol Handshake</div>
-                  <div className="text-muted small">{validationSteps.protocol.message}</div>
+                  <div className="fw-semibold small">2. Input Attribute Schema Conformity</div>
+                  <div className="text-muted small">{validationSteps.attributes.message}</div>
                 </div>
               </div>
 
-              {/* Step 3: Authentication */}
-              <div className="list-group-item d-flex align-items-center py-3 px-2 border-bottom">
+              {/* Step 3: p1ValidationManager trigger */}
+              <div className="list-group-item d-flex align-items-center py-2 px-2 border-bottom">
                 <div className="me-3" style={{ width: '28px', textAlign: 'center' }}>
-                  {renderStepIcon(validationSteps.auth.status)}
+                  {renderStepIcon(validationSteps.validationManager.status)}
                 </div>
                 <div className="flex-grow-1">
-                  <div className="fw-semibold small">3. User Credential & SSH Key Validation</div>
-                  <div className="text-muted small">{validationSteps.auth.message}</div>
+                  <div className="fw-semibold small">3. p1ValidationManager Security Compliance</div>
+                  <div className="text-muted small">{validationSteps.validationManager.message}</div>
                 </div>
               </div>
 
-              {/* Step 4: Storage Directory */}
-              <div className="list-group-item d-flex align-items-center py-3 px-2">
+              {/* Step 4: CandidateDS -> RunningDS commit */}
+              <div className="list-group-item d-flex align-items-center py-2 px-2">
                 <div className="me-3" style={{ width: '28px', textAlign: 'center' }}>
-                  {renderStepIcon(validationSteps.directory.status)}
+                  {renderStepIcon(validationSteps.persistence.status)}
                 </div>
                 <div className="flex-grow-1">
-                  <div className="fw-semibold small">4. Target Firmware Directory Write Access</div>
-                  <div className="text-muted small">{validationSteps.directory.message}</div>
+                  <div className="fw-semibold small">4. RunningDS Persistence Verification</div>
+                  <div className="text-muted small">{validationSteps.persistence.message}</div>
                 </div>
               </div>
             </div>
@@ -107,21 +108,21 @@ export default function ServerValidationModal({
             {isValidating && (
               <div className="alert alert-info py-2 px-3 small d-flex align-items-center mb-0">
                 <span className="spinner-border spinner-border-sm me-2"></span>
-                <span>Testing connectivity to file server endpoint...</span>
+                <span>Submitting to CandidateDS and orchestrating validation...</span>
               </div>
             )}
 
             {validationComplete && (
               <div className="alert alert-success py-2 px-3 small mb-0">
                 <i className="bi bi-check-circle-fill me-2"></i>
-                All diagnostics passed! Server is ready to be saved.
+                All validations passed! Server definition is ready to be committed.
               </div>
             )}
 
             {validationFailed && (
               <div className="alert alert-danger py-2 px-3 small mb-0">
                 <i className="bi bi-exclamation-triangle-fill me-2"></i>
-                Validation failed. Please verify the host, port, credentials, or keys.
+                <strong>Validation Error:</strong> {errorMessage || 'Validation rejected by p1ValidationManager (HTTP 462).'}
               </div>
             )}
           </div>
@@ -131,7 +132,7 @@ export default function ServerValidationModal({
               <>
                 {validationFailed ? (
                   <button className="btn btn-sm btn-outline-danger px-3" onClick={onRetry}>
-                    <i className="bi bi-arrow-repeat me-1"></i> Retry
+                    <i className="bi bi-arrow-repeat me-1"></i> Edit & Retry
                   </button>
                 ) : (
                   <button
@@ -139,7 +140,7 @@ export default function ServerValidationModal({
                     onClick={onSuccess}
                     disabled={!validationComplete}
                   >
-                    Save & Finish
+                    Commit to RunningDS
                   </button>
                 )}
                 <button className="btn btn-sm btn-secondary px-3" onClick={onClose}>
@@ -153,5 +154,3 @@ export default function ServerValidationModal({
     </div>
   );
 }
-
-

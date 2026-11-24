@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import ServerTimeDisplay from '../common/ServerTimeDisplay';
 import { FaUserCircle, FaSignOutAlt, FaBars } from 'react-icons/fa';
 import authUtils from '../../utils/authUtils';

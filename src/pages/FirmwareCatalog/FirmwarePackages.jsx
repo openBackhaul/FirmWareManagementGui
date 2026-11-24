@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import firmwareService from '../../services/firmwareService';
 import CustomAlert from '../../components/common/CustomAlert';
 

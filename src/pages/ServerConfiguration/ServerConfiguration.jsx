@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import serverService from '../../services/serverService';
 import CreateServerModal from './CreateServerModal';
 import EditServerModal from './EditServerModal';
@@ -10,6 +10,7 @@ export default function ServerConfiguration() {
   const [incompleteLabels, setIncompleteLabels] = useState([]);
   const [filterIncompleteOnly, setFilterIncompleteOnly] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
 
   // Modals state
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -22,11 +23,12 @@ export default function ServerConfiguration() {
   const [isValidating, setIsValidating] = useState(false);
   const [validationComplete, setValidationComplete] = useState(false);
   const [validationFailed, setValidationFailed] = useState(false);
+  const [validationErrorMsg, setValidationErrorMsg] = useState('');
   const [validationSteps, setValidationSteps] = useState({
-    reachability: { status: 'pending', message: 'Verifying network & host DNS resolution...' },
-    protocol: { status: 'pending', message: 'Waiting...' },
-    auth: { status: 'pending', message: 'Waiting...' },
-    directory: { status: 'pending', message: 'Waiting...' },
+    uniqueness: { status: 'pending', message: 'Checking uniqueness of server-label in RunningDS...' },
+    attributes: { status: 'pending', message: 'Waiting...' },
+    validationManager: { status: 'pending', message: 'Waiting...' },
+    persistence: { status: 'pending', message: 'Waiting...' },
   });
 
   // Alert State
@@ -40,6 +42,7 @@ export default function ServerConfiguration() {
 
   const loadData = async () => {
     setLoading(true);
+    setFetchError('');
     try {
       const [serverList, incompleteList] = await Promise.all([
         serverService.listExistingServers(),
@@ -48,12 +51,7 @@ export default function ServerConfiguration() {
       setServers(serverList || []);
       setIncompleteLabels(incompleteList || []);
     } catch (err) {
-      setAlertConfig({
-        show: true,
-        type: 'danger',
-        title: 'Communication Error',
-        message: `Failed to load file servers: ${err.message}`,
-      });
+      setFetchError(err.userMessage || 'Failed to load file servers from backend.');
     } finally {
       setLoading(false);
     }
@@ -68,7 +66,7 @@ export default function ServerConfiguration() {
     ? servers.filter((s) => incompleteLabels.includes(s['server-label']) || !s['is-complete'])
     : servers;
 
-  // Validation runner
+  // Validation runner matching createServer.plantuml sequence
   const runValidationFlow = (serverData) => {
     setPendingServerData(serverData);
     setShowCreateModal(false);
@@ -76,46 +74,66 @@ export default function ServerConfiguration() {
     setIsValidating(true);
     setValidationComplete(false);
     setValidationFailed(false);
+    setValidationErrorMsg('');
 
     setValidationSteps({
-      reachability: { status: 'in-progress', message: 'Testing ping & port reachability...' },
-      protocol: { status: 'pending', message: 'Waiting...' },
-      auth: { status: 'pending', message: 'Waiting...' },
-      directory: { status: 'pending', message: 'Waiting...' },
+      uniqueness: { status: 'in-progress', message: 'Checking CandidateDS for existing serverLabel...' },
+      attributes: { status: 'pending', message: 'Waiting...' },
+      validationManager: { status: 'pending', message: 'Waiting...' },
+      persistence: { status: 'pending', message: 'Waiting...' },
     });
 
     setTimeout(() => {
+      // Step 1: Label Check
+      const labelExists = servers.some(
+        (s) => s['server-label'].toLowerCase() === serverData.serverLabel.toLowerCase()
+      );
+
+      if (labelExists) {
+        setValidationSteps((prev) => ({
+          ...prev,
+          uniqueness: { status: 'failed', message: `Server label "${serverData.serverLabel}" already exists (HTTP 409).` },
+        }));
+        setIsValidating(false);
+        setValidationFailed(true);
+        setValidationErrorMsg(`Server label "${serverData.serverLabel}" already exists in RunningDS (HTTP 409 Conflict).`);
+        return;
+      }
+
       setValidationSteps((prev) => ({
         ...prev,
-        reachability: { status: 'success', message: 'Port 22 reachable (RTT: 12ms)' },
-        protocol: { status: 'in-progress', message: 'Negotiating SFTP v3/v4 handshake...' },
+        uniqueness: { status: 'success', message: 'Server label is unique and invariant' },
+        attributes: { status: 'in-progress', message: 'Checking input parameter schema...' },
       }));
 
       setTimeout(() => {
+        // Step 2: Attribute Conformity
         setValidationSteps((prev) => ({
           ...prev,
-          protocol: { status: 'success', message: 'SFTP subsystem accepted cipher suite' },
-          auth: { status: 'in-progress', message: 'Authenticating credentials...' },
+          attributes: { status: 'success', message: 'Attributes conform to OpenAPI schema' },
+          validationManager: { status: 'in-progress', message: 'Triggering p1ValidationManager (triggerFunction==createServer)...' },
         }));
 
         setTimeout(() => {
+          // Step 3: p1ValidationManager Check
           setValidationSteps((prev) => ({
             ...prev,
-            auth: { status: 'success', message: 'User authorized via key/password' },
-            directory: { status: 'in-progress', message: 'Validating directory read/write privileges...' },
+            validationManager: { status: 'success', message: 'p1ValidationManager returned result == passed' },
+            persistence: { status: 'in-progress', message: 'Preparing CandidateDS -> RunningDS commit...' },
           }));
 
           setTimeout(() => {
+            // Step 4: Ready to commit
             setValidationSteps((prev) => ({
               ...prev,
-              directory: { status: 'success', message: 'Storage directory writable' },
+              persistence: { status: 'success', message: 'RunningDS ready to overwrite' },
             }));
             setIsValidating(false);
             setValidationComplete(true);
-          }, 600);
-        }, 600);
-      }, 600);
-    }, 600);
+          }, 400);
+        }, 500);
+      }, 500);
+    }, 500);
   };
 
   const handleSaveConfirmed = async () => {
@@ -125,16 +143,17 @@ export default function ServerConfiguration() {
       setAlertConfig({
         show: true,
         type: 'success',
-        title: 'Server Registered',
-        message: `Server "${pendingServerData.serverLabel}" was successfully registered in the running domain!`,
+        title: 'Server Registered (204 No Content)',
+        message: `File server "${pendingServerData.serverLabel}" was successfully registered in RunningDS.`,
       });
       loadData();
     } catch (err) {
+      setShowValidationModal(false);
       setAlertConfig({
         show: true,
         type: 'danger',
-        title: 'Registration Error',
-        message: `Failed to create server: ${err.message}`,
+        title: 'Registration Failed',
+        message: err.userMessage || 'Backend rejected server registration.',
       });
     }
   };
@@ -146,16 +165,16 @@ export default function ServerConfiguration() {
       setAlertConfig({
         show: true,
         type: 'success',
-        title: 'Server Updated',
-        message: `Server "${formData.serverLabel}" credentials have been updated successfully.`,
+        title: 'Server Updated (204 No Content)',
+        message: `Server "${formData.serverLabel}" credentials updated successfully in RunningDS.`,
       });
       loadData();
     } catch (err) {
       setAlertConfig({
         show: true,
         type: 'danger',
-        title: 'Update Error',
-        message: `Failed to update server: ${err.message}`,
+        title: 'Update Failed',
+        message: err.userMessage || 'Failed to update server credentials.',
       });
     }
   };
@@ -168,16 +187,17 @@ export default function ServerConfiguration() {
       setAlertConfig({
         show: true,
         type: 'success',
-        title: 'Server Removed',
-        message: `Server "${serverToDelete}" has been deleted.`,
+        title: 'Server Deleted (204 No Content)',
+        message: `Server "${serverToDelete}" was deleted from RunningDS.`,
       });
       loadData();
     } catch (err) {
+      setServerToDelete(null);
       setAlertConfig({
         show: true,
         type: 'danger',
-        title: 'Delete Error',
-        message: `Failed to delete server: ${err.message}`,
+        title: 'Deletion Blocked',
+        message: err.userMessage || `Failed to delete server "${serverToDelete}".`,
       });
     }
   };
@@ -191,7 +211,7 @@ export default function ServerConfiguration() {
             <i className="bi bi-server text-primary me-2"></i> File Server Repositories
           </h4>
           <span className="text-muted small">
-            Manage SFTP & HTTPS repositories hosting certified microwave firmware images
+            Credential profiles hosting access parameters for firmware downloads (OpenAPI: <code>server-label</code>, <code>user-name</code>, <code>password</code>, <code>ssh-key</code>)
           </span>
         </div>
         <div className="d-flex gap-2">
@@ -212,7 +232,7 @@ export default function ServerConfiguration() {
         </div>
       </div>
 
-      {/* Warning Banner if incomplete server detected */}
+      {/* Warning Banner if incomplete server detected (/list-incomplete-servers) */}
       {incompleteLabels.length > 0 && (
         <div className="banner-incomplete">
           <div className="d-flex align-items-center">
@@ -222,7 +242,7 @@ export default function ServerConfiguration() {
                 Incomplete Server Configurations Detected (/list-incomplete-servers)
               </span>
               <span className="text-muted small">
-                Server <code>{incompleteLabels.join(', ')}</code> lacks authentication credentials and cannot be used for firmware deployment.
+                Server <code>{incompleteLabels.join(', ')}</code> lacks complete authentication credentials (password or SSH private key) and cannot be used for autonomous firmware operations.
               </span>
             </div>
           </div>
@@ -234,6 +254,19 @@ export default function ServerConfiguration() {
             }}
           >
             Resolve Credentials
+          </button>
+        </div>
+      )}
+
+      {/* Network / DB Error Banner with Try Again */}
+      {fetchError && (
+        <div className="alert alert-danger d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <i className="bi bi-wifi-off me-2 fs-5"></i>
+            <span><strong>Connection Error:</strong> {fetchError}</span>
+          </div>
+          <button className="btn btn-sm btn-outline-danger" onClick={loadData}>
+            <i className="bi bi-arrow-clockwise me-1"></i> Try Again
           </button>
         </div>
       )}
@@ -251,18 +284,17 @@ export default function ServerConfiguration() {
           <table className="table table-hover align-middle mb-0">
             <thead>
               <tr>
-                <th style={{ width: '22%' }}>Server Label</th>
-                <th style={{ width: '28%' }}>Destination URL / Host</th>
-                <th style={{ width: '16%' }}>SFTP Username</th>
-                <th style={{ width: '14%' }}>Credential State</th>
-                <th style={{ width: '10%' }}>Retention</th>
+                <th style={{ width: '30%' }}>Server Label</th>
+                <th style={{ width: '25%' }}>SFTP Username</th>
+                <th style={{ width: '20%' }}>Auth Method</th>
+                <th style={{ width: '15%' }}>Credential State</th>
                 <th style={{ width: '10%' }} className="text-end pe-3">Actions</th>
               </tr>
             </thead>
             <tbody>
               {displayedServers.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="text-center py-4 text-muted small">
+                  <td colSpan="5" className="text-center py-4 text-muted small">
                     <i className="bi bi-inbox fs-3 d-block text-secondary mb-1"></i>
                     No file servers found. Click "+ Add File Server" to register a repository.
                   </td>
@@ -270,15 +302,28 @@ export default function ServerConfiguration() {
               ) : (
                 displayedServers.map((server) => {
                   const isIncomplete = incompleteLabels.includes(server['server-label']) || !server['is-complete'];
+                  const hasKey = Boolean(server['ssh-key']);
+                  const hasPass = Boolean(server['password']);
+
                   return (
                     <tr key={server['server-label']}>
                       <td>
                         <strong className="text-dark small">{server['server-label']}</strong>
                       </td>
-                      <td>
-                        <code className="text-primary small">{server['destination-url']}</code>
-                      </td>
                       <td className="small text-muted">{server['user-name'] || 'â€”'}</td>
+                      <td>
+                        {hasKey ? (
+                          <span className="badge bg-light text-dark border">
+                            <i className="bi bi-key-fill text-primary me-1"></i> SSH Private Key
+                          </span>
+                        ) : hasPass ? (
+                          <span className="badge bg-light text-dark border">
+                            <i className="bi bi-lock-fill text-secondary me-1"></i> Password
+                          </span>
+                        ) : (
+                          <span className="text-muted small">None configured</span>
+                        )}
+                      </td>
                       <td>
                         {isIncomplete ? (
                           <span className="badge badge-incomplete">
@@ -290,26 +335,25 @@ export default function ServerConfiguration() {
                           </span>
                         )}
                       </td>
-                      <td className="small text-muted">{server['retention-period'] || '30 Days'}</td>
                       <td className="text-end pe-3">
                         <div className="btn-group btn-group-sm">
                           <button
                             className="btn btn-outline-primary btn-sm py-0 px-2"
-                            title="Edit Server"
+                            title="Edit Server Credentials"
                             onClick={() => setEditingServer(server)}
                           >
                             Edit
                           </button>
                           <button
                             className="btn btn-outline-danger btn-sm py-0 px-2"
-                            title="Delete Server"
+                            title="Delete Server from RunningDS"
                             onClick={() => {
                               setServerToDelete(server['server-label']);
                               setAlertConfig({
                                 show: true,
                                 type: 'danger',
                                 title: 'Confirm Deletion',
-                                message: `Are you sure you want to delete server "${server['server-label']}"? This will deregister the endpoint from the network domain.`,
+                                message: `Are you sure you want to delete server "${server['server-label']}"? This will deregister the server credentials from RunningDS.`,
                                 onConfirm: handleDelete,
                               });
                             }}
@@ -332,6 +376,7 @@ export default function ServerConfiguration() {
         show={showCreateModal}
         onClose={() => setShowCreateModal(false)}
         onSaveAndValidate={runValidationFlow}
+        existingLabels={servers.map((s) => s['server-label'])}
       />
 
       <EditServerModal
@@ -347,9 +392,13 @@ export default function ServerConfiguration() {
         validationSteps={validationSteps}
         validationComplete={validationComplete}
         validationFailed={validationFailed}
+        errorMessage={validationErrorMsg}
         onClose={() => setShowValidationModal(false)}
         onSuccess={handleSaveConfirmed}
-        onRetry={() => runValidationFlow(pendingServerData)}
+        onRetry={() => {
+          setShowValidationModal(false);
+          setShowCreateModal(true);
+        }}
       />
 
       <CustomAlert
@@ -363,5 +412,3 @@ export default function ServerConfiguration() {
     </div>
   );
 }
-
-

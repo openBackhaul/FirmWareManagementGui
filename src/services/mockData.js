@@ -1,33 +1,27 @@
-﻿/**
- * Mock datasets matching backend tickets TELSDN-7227, TELSDN-7228
- * Used when backend RDS/CDS is offline or during prototype demos
+/**
+ * Mock datasets matching backend OpenAPI specifications (TELSDN-7227, TELSDN-7228)
+ * Server schema: { server-label, user-name, password, ssh-key }
  */
 export const initialMockServers = [
   {
     'server-label': 'SFTP_Repo_01',
-    'destination-url': 'sftp://10.244.18.25/firmware',
     'user-name': 'fw_admin',
-    'password': 'â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢',
-    'ssh-key': 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ...',
-    'retention-period': '30 Days',
+    'password': '',
+    'ssh-key': 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC3... (OpenSSH Key)',
     'is-complete': true,
   },
   {
     'server-label': 'SFTP_Primary_DE',
-    'destination-url': 'sftp://10.244.30.22/packages',
     'user-name': 'deployer',
-    'password': 'â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢',
+    'password': 'SecurePassword2026!',
     'ssh-key': '',
-    'retention-period': '60 Days',
     'is-complete': true,
   },
   {
     'server-label': 'SFTP_Backup_02',
-    'destination-url': 'sftp://10.244.18.77/backups',
     'user-name': 'admin_backup',
     'password': '',
     'ssh-key': '',
-    'retention-period': '30 Days',
     'is-complete': false,
   },
 ];
@@ -62,5 +56,3 @@ export const initialMockFirmwareResources = [
     'file-name': 'alc_482.img',
   },
 ];
-
-

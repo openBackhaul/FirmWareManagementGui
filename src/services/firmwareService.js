@@ -1,4 +1,4 @@
-﻿import apiClient from '../api/apiClient';
+import apiClient from '../api/apiClient';
 import { initialMockFirmwareResources } from './mockData';
 
 let mockFirmwareResources = [...initialMockFirmwareResources];

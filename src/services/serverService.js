@@ -1,12 +1,13 @@
-﻿import apiClient from '../api/apiClient';
+import apiClient from '../api/apiClient';
 import { initialMockServers } from './mockData';
 
-// In-memory store for mock fallback
+// In-memory store for local mock fallback
 let mockServers = [...initialMockServers];
 
 export const serverService = {
   /**
    * Fetch all configured servers (TELSDN-7066, TELSDN-7155)
+   * Matches spec: POST /v1/list-existing-servers
    */
   async listExistingServers() {
     try {
@@ -14,7 +15,6 @@ export const serverService = {
       return res.data;
     } catch (err) {
       if (import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true') {
-        console.warn('Backend unavailable, using mock server list:', err.message);
         return [...mockServers];
       }
       throw err;
@@ -23,6 +23,7 @@ export const serverService = {
 
   /**
    * Fetch servers with incomplete credentials (TELSDN-7067, TELSDN-7157)
+   * Matches spec: POST /v1/list-incomplete-servers -> returns string[] of labels
    */
   async listIncompleteServers() {
     try {
@@ -38,15 +39,15 @@ export const serverService = {
 
   /**
    * Create a new server (TELSDN-7068, TELSDN-7163, TELSDN-7164)
+   * Matches spec: POST /v1/create-server
+   * Payload: { 'server-label', 'user-name', 'password', 'ssh-key' }
    */
   async createServer(serverData) {
     const payload = {
-      'server-label': serverData.serverLabel,
-      'destination-url': serverData.destinationUrl || '',
-      'user-name': serverData.userName || '',
+      'server-label': serverData.serverLabel.trim(),
+      'user-name': serverData.userName ? serverData.userName.trim() : '',
       'password': serverData.password || '',
-      'ssh-key': serverData.sshKey || '',
-      'retention-period': serverData.retentionPeriod || '30 Days',
+      'ssh-key': serverData.sshKey ? serverData.sshKey.trim() : '',
     };
 
     try {
@@ -54,13 +55,22 @@ export const serverService = {
       return res.data;
     } catch (err) {
       if (import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true') {
+        // Mock duplicate check (TELSDN-7163)
+        const exists = mockServers.some((s) => s['server-label'].toLowerCase() === payload['server-label'].toLowerCase());
+        if (exists) {
+          const conflictErr = new Error('Server label already exists.');
+          conflictErr.userMessage = `Server label "${payload['server-label']}" already exists in RunningDS (HTTP 409).`;
+          conflictErr.response = { status: 409 };
+          throw conflictErr;
+        }
+
         const isComplete = Boolean((payload['password'] || payload['ssh-key']) && payload['user-name']);
         const newServer = {
           ...payload,
           'is-complete': isComplete,
         };
         mockServers.push(newServer);
-        return { success: true, message: 'Server created in mock mode' };
+        return { success: true };
       }
       throw err;
     }
@@ -68,15 +78,15 @@ export const serverService = {
 
   /**
    * Update an existing server (TELSDN-7069, TELSDN-7165)
+   * Matches spec: POST /v1/update-server
+   * Payload: { 'server-label', 'user-name', 'password', 'ssh-key' }
    */
   async updateServer(serverData) {
     const payload = {
       'server-label': serverData.serverLabel,
-      ...(serverData.destinationUrl && { 'destination-url': serverData.destinationUrl }),
-      ...(serverData.userName && { 'user-name': serverData.userName }),
+      ...(serverData.userName !== undefined && { 'user-name': serverData.userName.trim() }),
       ...(serverData.password && { 'password': serverData.password }),
-      ...(serverData.sshKey && { 'ssh-key': serverData.sshKey }),
-      ...(serverData.retentionPeriod && { 'retention-period': serverData.retentionPeriod }),
+      ...(serverData.sshKey !== undefined && { 'ssh-key': serverData.sshKey.trim() }),
     };
 
     try {
@@ -84,18 +94,23 @@ export const serverService = {
       return res.data;
     } catch (err) {
       if (import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true') {
-        mockServers = mockServers.map((s) => {
-          if (s['server-label'] === serverData.serverLabel) {
-            const hasCreds = Boolean(serverData.password || serverData.sshKey || s.password || s['ssh-key']);
-            return {
-              ...s,
-              ...payload,
-              'is-complete': hasCreds,
-            };
-          }
-          return s;
-        });
-        return { success: true, message: 'Server updated in mock mode' };
+        const index = mockServers.findIndex((s) => s['server-label'] === serverData.serverLabel);
+        if (index === -1) {
+          const notFoundErr = new Error('Server not found');
+          notFoundErr.userMessage = `Server "${serverData.serverLabel}" not found in RunningDS (HTTP 404).`;
+          notFoundErr.response = { status: 404 };
+          throw notFoundErr;
+        }
+
+        const current = mockServers[index];
+        const updated = {
+          ...current,
+          ...payload,
+          'password': payload['password'] || current.password,
+          'is-complete': Boolean((payload['password'] || payload['ssh-key'] || current.password || current['ssh-key']) && (payload['user-name'] || current['user-name'])),
+        };
+        mockServers[index] = updated;
+        return { success: true };
       }
       throw err;
     }
@@ -103,6 +118,8 @@ export const serverService = {
 
   /**
    * Delete an existing server
+   * Matches spec: POST /v1/delete-server
+   * Payload: { 'server-label': serverLabel }
    */
   async deleteServer(serverLabel) {
     try {
@@ -110,6 +127,13 @@ export const serverService = {
       return res.data;
     } catch (err) {
       if (import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true') {
+        // Mock referenced check (HTTP 463)
+        if (serverLabel === 'SFTP_Repo_01') {
+          const refErr = new Error('Referenced server');
+          refErr.userMessage = `Cannot delete server "${serverLabel}": it is referenced by FirmwareResource "V200R021C00 v2.1" (HTTP 463).`;
+          refErr.response = { status: 463 };
+          throw refErr;
+        }
         mockServers = mockServers.filter((s) => s['server-label'] !== serverLabel);
         return { success: true };
       }
@@ -119,5 +143,3 @@ export const serverService = {
 };
 
 export default serverService;
-
-

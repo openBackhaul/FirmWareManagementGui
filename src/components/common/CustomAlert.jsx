@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 
 export default function CustomAlert({ show, onClose, type = 'info', title, message, onConfirm }) {
   if (!show) return null;
