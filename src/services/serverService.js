@@ -1,8 +1,16 @@
-import apiClient from '../api/apiClient';
-import { initialMockServers } from './mockData';
+import apiClient from '../api/apiClient.js';
+import { initialMockServers } from './mockData.js';
 
 // In-memory store for local mock fallback
 let mockServers = [...initialMockServers];
+
+export const isMockFallbackEnabled = () => {
+  return (import.meta.env?.VITE_ENABLE_MOCK_FALLBACK ?? 'true') === 'true';
+};
+
+export const resetMockServers = () => {
+  mockServers = [...initialMockServers];
+};
 
 export const serverService = {
   /**
@@ -14,7 +22,7 @@ export const serverService = {
       const res = await apiClient.post('/v1/list-existing-servers', {}, { journey: 'server-configuration' });
       return res.data;
     } catch (err) {
-      if (import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true') {
+      if (isMockFallbackEnabled()) {
         return [...mockServers];
       }
       throw err;
@@ -30,7 +38,7 @@ export const serverService = {
       const res = await apiClient.post('/v1/list-incomplete-servers', {}, { journey: 'server-configuration' });
       return res.data;
     } catch (err) {
-      if (import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true') {
+      if (isMockFallbackEnabled()) {
         return mockServers.filter((s) => !s['is-complete']).map((s) => s['server-label']);
       }
       throw err;
@@ -54,7 +62,7 @@ export const serverService = {
       const res = await apiClient.post('/v1/create-server', payload, { journey: 'server-creation' });
       return res.data;
     } catch (err) {
-      if (import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true') {
+      if (isMockFallbackEnabled()) {
         // Mock duplicate check (TELSDN-7163)
         const exists = mockServers.some((s) => s['server-label'].toLowerCase() === payload['server-label'].toLowerCase());
         if (exists) {
@@ -93,7 +101,7 @@ export const serverService = {
       const res = await apiClient.post('/v1/update-server', payload, { journey: 'server-update' });
       return res.data;
     } catch (err) {
-      if (import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true') {
+      if (isMockFallbackEnabled()) {
         const index = mockServers.findIndex((s) => s['server-label'] === serverData.serverLabel);
         if (index === -1) {
           const notFoundErr = new Error('Server not found');
@@ -126,7 +134,7 @@ export const serverService = {
       const res = await apiClient.post('/v1/delete-server', { 'server-label': serverLabel }, { journey: 'server-deletion' });
       return res.data;
     } catch (err) {
-      if (import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true') {
+      if (isMockFallbackEnabled()) {
         // Mock referenced check (HTTP 463)
         if (serverLabel === 'SFTP_Repo_01') {
           const refErr = new Error('Referenced server');

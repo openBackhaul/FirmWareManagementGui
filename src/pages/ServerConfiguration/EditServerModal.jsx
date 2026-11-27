@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { FaEye, FaEyeSlash } from 'react-icons/fa';
+import { validatePassword, validateSshKey } from '../../utils/validation.js';
 
 export default function EditServerModal({ show, server, onClose, onSave }) {
   const [formData, setFormData] = useState({
@@ -31,13 +32,14 @@ export default function EditServerModal({ show, server, onClose, onSave }) {
     const errors = {};
 
     if (formData.authType === 'password') {
-      if (formData.password && formData.password.length < 8) {
-        errors.password = 'New password should be at least 8 characters.';
+      const passResult = validatePassword(formData.password, true);
+      if (!passResult.valid) {
+        errors.password = passResult.error;
       }
     } else if (formData.authType === 'key') {
-      const keyTrimmed = formData.sshKey.trim();
-      if (keyTrimmed && !keyTrimmed.startsWith('ssh-') && !keyTrimmed.startsWith('-----BEGIN') && !keyTrimmed.startsWith('ecdsa-')) {
-        errors.sshKey = 'Invalid SSH key format. Must begin with ssh-rsa, ssh-ed25519, ecdsa-, or -----BEGIN OPENSSH PRIVATE KEY-----.';
+      const keyResult = validateSshKey(formData.sshKey, false);
+      if (!keyResult.valid) {
+        errors.sshKey = keyResult.error;
       }
     }
 

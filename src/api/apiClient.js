@@ -1,8 +1,8 @@
 import axios from 'axios';
-import { authUtils } from '../utils/authUtils';
+import { authUtils } from '../utils/authUtils.js';
 
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_BACKEND_URL || '',
+  baseURL: import.meta.env?.VITE_BACKEND_URL || '',
   timeout: 15000,
 });
 

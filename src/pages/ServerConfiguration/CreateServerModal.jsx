@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { FaEye, FaEyeSlash } from 'react-icons/fa';
+import { validateServerLabel, validatePassword, validateSshKey } from '../../utils/validation.js';
 
 export default function CreateServerModal({ show, onClose, onSaveAndValidate, existingLabels = [] }) {
   const [formData, setFormData] = useState({
@@ -16,28 +17,23 @@ export default function CreateServerModal({ show, onClose, onSaveAndValidate, ex
 
   const validateInputs = () => {
     const errors = {};
-    const labelTrimmed = formData.serverLabel.trim();
 
     // 1. Server Label Validation
-    if (!labelTrimmed) {
-      errors.serverLabel = 'Server Label is required.';
-    } else if (!/^[A-Za-z0-9_-]{3,30}$/.test(labelTrimmed)) {
-      errors.serverLabel = 'Server Label must be 3-30 characters (letters, numbers, hyphens, underscores only; no spaces).';
-    } else if (existingLabels.some((l) => l.toLowerCase() === labelTrimmed.toLowerCase())) {
-      errors.serverLabel = `Server label "${labelTrimmed}" already exists in RunningDS (HTTP 409 conflict).`;
+    const labelResult = validateServerLabel(formData.serverLabel, existingLabels, false);
+    if (!labelResult.valid) {
+      errors.serverLabel = labelResult.error;
     }
 
     // 2. Authentication Validation
     if (formData.authType === 'password') {
-      if (formData.password && formData.password.length < 8) {
-        errors.password = 'Password should be at least 8 characters for security compliance.';
+      const passResult = validatePassword(formData.password, false);
+      if (!passResult.valid) {
+        errors.password = passResult.error;
       }
     } else if (formData.authType === 'key') {
-      const keyTrimmed = formData.sshKey.trim();
-      if (!keyTrimmed) {
-        errors.sshKey = 'SSH Private Key is required when key authentication is selected.';
-      } else if (!keyTrimmed.startsWith('ssh-') && !keyTrimmed.startsWith('-----BEGIN') && !keyTrimmed.startsWith('ecdsa-')) {
-        errors.sshKey = 'Invalid SSH key format. Must begin with ssh-rsa, ssh-ed25519, ecdsa-, or -----BEGIN OPENSSH PRIVATE KEY-----.';
+      const keyResult = validateSshKey(formData.sshKey, true);
+      if (!keyResult.valid) {
+        errors.sshKey = keyResult.error;
       }
     }
 

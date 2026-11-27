@@ -1,7 +1,15 @@
-import apiClient from '../api/apiClient';
-import { initialMockFirmwareResources } from './mockData';
+import apiClient from '../api/apiClient.js';
+import { initialMockFirmwareResources } from './mockData.js';
 
 let mockFirmwareResources = [...initialMockFirmwareResources];
+
+export const isMockFallbackEnabled = () => {
+  return (import.meta.env?.VITE_ENABLE_MOCK_FALLBACK ?? 'true') === 'true';
+};
+
+export const resetMockFirmware = () => {
+  mockFirmwareResources = [...initialMockFirmwareResources];
+};
 
 export const firmwareService = {
   /**
@@ -12,8 +20,7 @@ export const firmwareService = {
       const res = await apiClient.post('/v1/list-existing-firmware-resources', {}, { journey: 'firmware-catalog' });
       return res.data;
     } catch (err) {
-      if (import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true') {
-        console.warn('Backend unavailable, using mock firmware catalog:', err.message);
+      if (isMockFallbackEnabled()) {
         return [...mockFirmwareResources];
       }
       throw err;
@@ -28,7 +35,7 @@ export const firmwareService = {
       const res = await apiClient.post('/v1/create-firmware-resource', resourceData, { journey: 'firmware-catalog' });
       return res.data;
     } catch (err) {
-      if (import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true') {
+      if (isMockFallbackEnabled()) {
         mockFirmwareResources.push(resourceData);
         return { success: true };
       }
@@ -44,7 +51,7 @@ export const firmwareService = {
       const res = await apiClient.post('/v1/delete-firmware-resource', { 'firmware-resource-name': resourceName }, { journey: 'firmware-catalog' });
       return res.data;
     } catch (err) {
-      if (import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true') {
+      if (isMockFallbackEnabled()) {
         mockFirmwareResources = mockFirmwareResources.filter(
           (r) => r['firmware-resource-name'] !== resourceName
         );
