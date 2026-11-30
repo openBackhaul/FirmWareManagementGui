@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
-  STEP_THEMES,
   INITIAL_FIRMWARE_RESOURCES,
   INITIAL_SERVERS,
   RESOURCE_ERRORS, GET_STEP_BOOTSTRAP_CLASSES
