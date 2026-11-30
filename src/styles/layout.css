@@ -220,4 +220,8 @@
   padding: 1.25rem 1.5rem;
 }
 
+.table-fixed {
+  table-layout: fixed;
+  width: 100%;
+}
 

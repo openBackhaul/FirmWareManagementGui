@@ -28,31 +28,38 @@ export const initialMockServers = [
 
 export const initialMockFirmwareResources = [
   {
-    'firmware-resource-name': 'V200R021C00',
-    'firmware-resource-version': 'v2.1',
-    'server-label': 'SFTP_Repo_01',
-    'source-uri': 'sftp://10.244.18.25/firmware',
-    'file-name': 'rtn950-v210.bin',
+    "firmwareResourceName": "ERICSSON-MINILINK-6352",
+    "firmwareResourceVersion": "R23B04",
+    "serverLabel": "BLR-SFTP-PRIMARY-01",
+    "sourceUri": "sftp://10.184.22.15:22/firmware/ericsson/minilink-6352/",
+    "fileName": "ML6352_R23B04_release.bin"
   },
   {
-    'firmware-resource-name': 'V200R019C10',
-    'firmware-resource-version': 'v1.9',
-    'server-label': 'SFTP_Primary_DE',
-    'source-uri': 'sftp://10.244.30.22/packages',
-    'file-name': 'rtn950-v190.bin',
+    "firmwareResourceName": "CERAGON-IP20C-XP",
+    "firmwareResourceVersion": "12.8.0.4",
+    "serverLabel": "BLR-SFTP-PRIMARY-01",
+    "sourceUri": "sftp://10.184.22.15:22/firmware/ceragon/ip20c/",
+    "fileName": "IP20C_12.8.0.4_signed.tar.gz"
   },
   {
-    'firmware-resource-name': 'ML8600_SYS',
-    'firmware-resource-version': 'R14B',
-    'server-label': 'SFTP_Primary_DE',
-    'source-uri': 'sftp://10.244.30.22/packages',
-    'file-name': 'ml8600_r14b.pkg',
+    "firmwareResourceName": "NOKIA-WAVENCE-UBT-T",
+    "firmwareResourceVersion": "24.11.2",
+    "serverLabel": "MUM-HTTPS-REPO-02",
+    "sourceUri": "https://backhaul.internal",
+    "fileName": "UBT_T_24.11.2_pkg.zip"
   },
   {
-    'firmware-resource-name': 'ALC_CORE',
-    'firmware-resource-version': 'v4.8.2',
-    'server-label': 'SFTP_Primary_DE',
-    'source-uri': 'sftp://10.244.30.22/packages',
-    'file-name': 'alc_482.img',
+    "firmwareResourceName": "HUAWEI-RTN-980L",
+    "firmwareResourceVersion": "V100R022C10SPC300",
+    "serverLabel": "DEL-SFTP-BACKUP-03",
+    "sourceUri": "sftp://10.192.40.88:22/fw/huawei/rtn980/",
+    "fileName": "RTN980L_V100R022C10SPC300.cc"
   },
+  {
+    "firmwareResourceName": "ERICSSON-MINILINK-6693",
+    "firmwareResourceVersion": "R24A01",
+    "serverLabel": "CHN-STAGING-SERVER-04",
+    "sourceUri": "sftp://10.176.19.12:22/staging/minilink-6693/",
+    "fileName": "ML6693_R24A01_img.bin"
+  }
 ];
