@@ -14,19 +14,19 @@ describe('FirmwareApi Specification (US-LOT2-08 Catalog Integration)', () => {
     assert.ok(packages.length >= 4);
 
     const first = packages[0];
-    assert.ok(first['firmware-resource-name']);
-    assert.ok(first['firmware-resource-version']);
-    assert.ok(first['server-label']);
-    assert.ok(first['file-name']);
+    assert.ok(first['firmwareResourceName']);
+    assert.ok(first['firmwareResourceVersion']);
+    assert.ok(first['serverLabel']);
+    assert.ok(first['fileName']);
   });
 
   it('TC-LOT2-08-02: Package records link to valid file server labels', async () => {
     const packages = await firmwareService.listExistingFirmwareResources();
-    const serverLabels = packages.map((p) => p['server-label']);
-
+    const serverLabels = packages.map((p) => p['serverLabel']);
+    
     // Ensure they point to realistic server labels
-    assert.ok(serverLabels.includes('SFTP_Repo_01'));
-    assert.ok(serverLabels.includes('SFTP_Primary_DE'));
+    assert.ok(serverLabels.includes('BLR-SFTP-PRIMARY-01'));
+    assert.ok(serverLabels.includes('DEL-SFTP-BACKUP-03'));
   });
 
   it('TC-LOT2-08-03: createFirmwareResource() appends new package to catalog', async () => {
@@ -37,7 +37,7 @@ describe('FirmwareApi Specification (US-LOT2-08 Catalog Integration)', () => {
       'file-name': 'sros_2210.bin',
     };
 
-    const res = await firmwareService.createFirmwareResource(newPkg);
+    const res = await firmwareService.createResource(newPkg);
     assert.ok(res);
 
     const list = await firmwareService.listExistingFirmwareResources();
